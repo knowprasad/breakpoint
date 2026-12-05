@@ -22,10 +22,17 @@ jobs:
           TEST_EMAIL: ${{ github.event.inputs.test_email }}
         run: |
           EDITION=$(date -u +%Y-%m-%d)
-          if [ -n "$TEST_EMAIL" ]; then
-            BODY=$(jq -nc --arg edition "$EDITION" --arg testEmail "$TEST_EMAIL" '{edition: $edition, testEmail: $testEmail}')
+          # Sunday (0): 3 picks (weekend deep read + watch); Wednesday (3): 2 quick picks
+          DAY_OF_WEEK=$(date -u +%w)
+          if [ "$DAY_OF_WEEK" = "0" ]; then
+            LIMIT=3
           else
-            BODY=$(jq -nc --arg edition "$EDITION" '{edition: $edition}')
+            LIMIT=2
+          fi
+          if [ -n "$TEST_EMAIL" ]; then
+            BODY=$(jq -nc --arg edition "$EDITION" --arg testEmail "$TEST_EMAIL" --argjson limit "$LIMIT" '{edition: $edition, testEmail: $testEmail, limit: $limit}')
+          else
+            BODY=$(jq -nc --arg edition "$EDITION" --argjson limit "$LIMIT" '{edition: $edition, limit: $limit}')
           fi
           curl --fail-with-body -sS -X POST "${APP_URL}/api/digest/send" \
             -H "Authorization: Bearer ${CRON_SECRET}" \

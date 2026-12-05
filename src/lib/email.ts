@@ -364,17 +364,17 @@ export function renderLearningDigestEmail({
         ? 'Founder & Mindset'
         : 'Engineering + Founder Learning';
 
-  const subject = `Breakpoint Weekly (${edition}): ${items.length} curated ${items.length === 1 ? 'pick' : 'picks'} for you`;
+  const subject = `Breakpoint (${edition}): ${items.length} curated ${items.length === 1 ? 'pick' : 'picks'} — read & watch`;
 
   const textItems = items
     .map((item, idx) => {
-      const kindLabel = item.kind === 'video' ? 'Video' : 'Article';
+      const kindLabel = item.kind === 'video' ? 'WATCH' : 'QUICK READ';
       const sourceLabel = item.sources.map((s) => (s === 'breakpoint' ? 'Breakpoint' : 'Founders Kit')).join(' + ');
       const doneLabel = item.kind === 'video' ? 'Mark Watched' : 'Mark Read';
       const markBase = `${baseUrl}/learning/mark?item=${encodeURIComponent(item.id)}`;
       const lines = [
-        `${idx + 1}. [${kindLabel} · ${sourceLabel}] ${item.title}`,
-        `   Original link: ${item.canonicalUrl}`,
+        `#${idx + 1} [${kindLabel} · ${sourceLabel}] ${item.title}`,
+        `   Open: ${item.canonicalUrl}`,
         item.appPath ? `   Breakpoint page: ${baseUrl}${item.appPath}` : null,
         `   ${doneLabel}: ${markBase}&status=completed`,
         `   Save for Later: ${markBase}&status=later`,
@@ -386,10 +386,10 @@ export function renderLearningDigestEmail({
     .join('\n\n');
 
   const text = `
-Breakpoint Weekly Learning Digest (${edition})
+Breakpoint Learning Digest (${edition})
 Track: ${trackLabel}
 
-Here are ${items.length} unread, unskipped items selected for you:
+${items.length} focused picks (articles first, then video), excluding anything you've already read, watched, saved for later, or skipped:
 
 ${textItems}
 
@@ -399,27 +399,27 @@ ${myLearningUrl}
   `.trim();
 
   const htmlItems = items
-    .map((item) => {
-      const kindLabel = item.kind === 'video' ? 'Video' : 'Article';
+    .map((item, idx) => {
+      const kindLabel = item.kind === 'video' ? 'WATCH' : 'QUICK READ';
       const sourceLabel = item.sources.map((s) => (s === 'breakpoint' ? 'Breakpoint' : 'Founders Kit')).join(' · ');
-      const doneLabel = item.kind === 'video' ? 'Mark Watched' : 'Mark Read';
+      const doneLabel = item.kind === 'video' ? '✓ Mark Watched' : '✓ Mark Read';
       const markBase = `${baseUrl}/learning/mark?item=${encodeURIComponent(item.id)}`;
       const appUrl = item.appPath ? `${baseUrl}${item.appPath}` : null;
       return `
-    <div style="padding: 16px; background-color: #161b22; border: 1px solid #30363d; border-radius: 8px; margin-bottom: 14px;">
-      <div style="font-size: 11px; font-family: ui-monospace, Menlo, monospace; color: #58a6ff; font-weight: 700; text-transform: uppercase; margin-bottom: 6px;">
-        ${escapeHtml(kindLabel)} · ${escapeHtml(sourceLabel)}
+    <div style="padding: 16px; background-color: #161b22; border: 1px solid #30363d; border-radius: 10px; margin-bottom: 14px;">
+      <div style="font-size: 11px; font-family: ui-monospace, Menlo, monospace; color: #58a6ff; font-weight: 700; text-transform: uppercase; letter-spacing: 0.4px; margin-bottom: 6px;">
+        #${idx + 1} · ${escapeHtml(kindLabel)} · ${escapeHtml(sourceLabel)}
       </div>
-      <div style="font-size: 16px; font-weight: 600; color: #f0f6fc; margin-bottom: 6px;">
+      <div style="font-size: 16px; font-weight: 600; color: #f0f6fc; line-height: 1.35; margin-bottom: 6px;">
         <a href="${escapeHtml(item.canonicalUrl)}" style="color: #f0f6fc; text-decoration: none;">${escapeHtml(item.title)} ↗</a>
       </div>
       ${item.summary ? `<p style="font-size: 13px; color: #8b949e; line-height: 1.5; margin: 6px 0 12px 0;">${escapeHtml(item.summary)}</p>` : ''}
-      <div style="font-size: 12px; font-family: ui-monospace, Menlo, monospace; line-height: 1.8;">
-        <a href="${escapeHtml(item.canonicalUrl)}" style="color: #58a6ff; text-decoration: underline; margin-right: 12px;">Open original</a>
-        ${appUrl ? `<a href="${escapeHtml(appUrl)}" style="color: #8b949e; text-decoration: underline; margin-right: 12px;">View in Breakpoint</a>` : ''}
-        <a href="${escapeHtml(`${markBase}&status=completed`)}" style="color: #3fb950; text-decoration: underline; margin-right: 12px;">${doneLabel}</a>
-        <a href="${escapeHtml(`${markBase}&status=later`)}" style="color: #d29922; text-decoration: underline; margin-right: 12px;">Later</a>
-        <a href="${escapeHtml(`${markBase}&status=skipped`)}" style="color: #f85149; text-decoration: underline;">Skip</a>
+      <div style="margin-top: 10px; font-size: 12px; font-family: ui-monospace, Menlo, monospace; line-height: 2;">
+        <a href="${escapeHtml(item.canonicalUrl)}" style="display: inline-block; padding: 3px 9px; border-radius: 6px; background-color: #21262d; border: 1px solid #30363d; color: #58a6ff; text-decoration: none; margin-right: 6px;">${item.kind === 'video' ? 'Watch ↗' : 'Read ↗'}</a>
+        ${appUrl ? `<a href="${escapeHtml(appUrl)}" style="display: inline-block; padding: 3px 9px; border-radius: 6px; background-color: #21262d; border: 1px solid #30363d; color: #8b949e; text-decoration: none; margin-right: 6px;">In Breakpoint</a>` : ''}
+        <a href="${escapeHtml(`${markBase}&status=completed`)}" style="display: inline-block; padding: 3px 9px; border-radius: 6px; background-color: #0f291e; border: 1px solid #238636; color: #3fb950; text-decoration: none; margin-right: 6px;">${doneLabel}</a>
+        <a href="${escapeHtml(`${markBase}&status=later`)}" style="display: inline-block; padding: 3px 9px; border-radius: 6px; background-color: #272115; border: 1px solid #9e6a03; color: #d29922; text-decoration: none; margin-right: 6px;">◷ Later</a>
+        <a href="${escapeHtml(`${markBase}&status=skipped`)}" style="display: inline-block; padding: 3px 9px; border-radius: 6px; background-color: #2c1619; border: 1px solid #da3633; color: #f85149; text-decoration: none;">✕ Skip</a>
       </div>
     </div>`;
     })
@@ -437,9 +437,9 @@ ${myLearningUrl}
   <div style="max-width: 640px; margin: 0 auto; padding: 24px 16px;">
     <div style="background-color: #0d1117; border: 1px solid #30363d; border-radius: 12px; padding: 28px 24px;">
       <div style="font-family: ui-monospace, Menlo, monospace; font-size: 11px; color: #8b949e; margin-bottom: 8px;">${escapeHtml(edition)} · ${escapeHtml(trackLabel)}</div>
-      <h1 style="color: #f0f6fc; font-size: 22px; font-weight: 700; margin: 0 0 8px 0;">Your Weekly Learning Picks</h1>
+      <h1 style="color: #f0f6fc; font-size: 22px; font-weight: 700; margin: 0 0 8px 0;">Your ${items.length} Learning Picks</h1>
       <p style="font-size: 14px; color: #8b949e; line-height: 1.5; margin: 0 0 20px 0;">
-        Selected from Breakpoint and Founders Kit, excluding items you have already completed, saved for later, skipped, or received before.
+        Ordered from quick read to deeper watch, combining Breakpoint and Founders Kit. Tap any status pill to update your queue.
       </p>
       ${htmlItems}
       <div style="text-align: center; margin-top: 24px;">
