@@ -8,6 +8,8 @@ import { Footer } from '@/components/layout/Footer';
 import { ResourceTypeBadge, LindyBadge, CategoryPill, SeverityBadge } from '@/components/common/Badge';
 import { ExternalLink, Sparkles, CheckCircle2, Quote, Flame, ArrowRight, ArrowLeft, BookOpen } from 'lucide-react';
 import type { Metadata } from 'next';
+import { LearningLink } from '@/components/learning/LearningLink';
+import { learningId } from '@/lib/learning/identity';
 
 export async function generateStaticParams() {
   const resources = getAllResources();
@@ -50,6 +52,7 @@ export default async function ResourcePage({ params }: { params: Promise<{ id: s
       <Navbar />
 
       <main className="flex-1 max-w-4xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-10 space-y-8">
+        {/^https?:\/\//.test(resource.url) && <LearningLink itemId={learningId(resource.url)} />}
         {/* Back Link */}
         <div className="flex items-center justify-between text-xs font-mono text-[#768390]">
           <Link

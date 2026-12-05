@@ -1,0 +1,19 @@
+# Server deployment for personal learning APIs. Original Pages config is retained.
+name = "breakpoint"
+main = ".open-next/worker.js"
+compatibility_date = "2026-11-09"
+compatibility_flags = ["nodejs_compat", "global_fetch_strictly_public"]
+
+[assets]
+directory = ".open-next/assets"
+binding = "ASSETS"
+
+[[services]]
+binding = "WORKER_SELF_REFERENCE"
+service = "breakpoint"
+
+[[d1_databases]]
+binding = "LEARNING_DB"
+database_name = "breakpoint-learning"
+database_id = "5558e2f2-febf-4ae2-8c43-a4105c8e3cb0"
+migrations_dir = "migrations"

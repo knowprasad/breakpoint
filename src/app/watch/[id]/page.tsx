@@ -21,6 +21,8 @@ import {
   ArrowRight
 } from 'lucide-react';
 import type { Metadata } from 'next';
+import { LearningLink } from '@/components/learning/LearningLink';
+import { learningId } from '@/lib/learning/identity';
 
 export async function generateStaticParams() {
   const videos = getHackerTubeRepository();
@@ -75,6 +77,7 @@ export default async function WatchPage({
       <Navbar />
 
       <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-8">
+        <LearningLink itemId={learningId(video.url)} />
         {/* Navigation Breadcrumb */}
         <div className="flex items-center justify-between text-xs font-mono text-[#768390]">
           <Link

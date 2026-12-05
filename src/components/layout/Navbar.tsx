@@ -104,6 +104,7 @@ export function Navbar({ onOpenSearch, onOpenDigest }: NavbarProps) {
 
           {/* Right Action Cluster */}
           <div className="flex items-center gap-1.5 sm:gap-3 text-xs font-mono shrink-0">
+            <Link href="/my-learning" className="rounded-lg border border-[#373e47] px-2 py-2 text-[#539bf5] hover:border-[#539bf5]">My Learning</Link>
 
             {/* Disaster Autopsies Link */}
             <Link

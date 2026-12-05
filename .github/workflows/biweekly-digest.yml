@@ -1,0 +1,33 @@
+name: Breakpoint Bi-Weekly Learning Digest
+
+on:
+  schedule:
+    # Runs at 02:00 UTC every Sunday (0) and Wednesday (3) = 07:30 AM IST
+    - cron: '0 2 * * 0,3'
+  workflow_dispatch:
+    inputs:
+      test_email:
+        description: 'Optional test email (sends preview without recording delivery history)'
+        required: false
+        type: string
+
+jobs:
+  dispatch_digest:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Trigger Breakpoint Digest Dispatch
+        env:
+          APP_URL: ${{ vars.BREAKPOINT_APP_URL || 'https://breakpoint.prsdx-dev.workers.dev' }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+          TEST_EMAIL: ${{ github.event.inputs.test_email }}
+        run: |
+          EDITION=$(date -u +%Y-%m-%d)
+          if [ -n "$TEST_EMAIL" ]; then
+            BODY=$(jq -nc --arg edition "$EDITION" --arg testEmail "$TEST_EMAIL" '{edition: $edition, testEmail: $testEmail}')
+          else
+            BODY=$(jq -nc --arg edition "$EDITION" '{edition: $edition}')
+          fi
+          curl --fail-with-body -sS -X POST "${APP_URL}/api/digest/send" \
+            -H "Authorization: Bearer ${CRON_SECRET}" \
+            -H "Content-Type: application/json" \
+            -d "$BODY"

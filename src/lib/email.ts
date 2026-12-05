@@ -1,5 +1,6 @@
 import { Resend } from 'resend';
 import { DigestIssue, DigestTrack } from '@/types/digest';
+import type { LearningItem } from '@/types/learning';
 
 export interface SendEmailOptions {
   to: string | string[];
@@ -7,6 +8,7 @@ export interface SendEmailOptions {
   html: string;
   text?: string;
   replyTo?: string;
+  idempotencyKey?: string;
 }
 
 export interface SendEmailResult {
@@ -54,14 +56,17 @@ export async function sendEmail(options: SendEmailOptions): Promise<SendEmailRes
   }
 
   try {
-    const { data, error } = await resendClient.emails.send({
+    const payload = {
       from: DEFAULT_SENDER,
       to: recipients,
       subject: options.subject,
       html: options.html,
       text: options.text,
       replyTo: options.replyTo || 'editorial@breakpoint.engineering'
-    });
+    };
+    const { data, error } = options.idempotencyKey
+      ? await resendClient.emails.send(payload, { idempotencyKey: options.idempotencyKey })
+      : await resendClient.emails.send(payload);
 
     if (error) {
       console.error('[Resend Error]', error);
@@ -326,4 +331,128 @@ ${issue.lead_story.diagram_box.join('\n')}
   `.trim();
 
   return { subject: issue.subject_line, html, text };
+}
+
+function escapeHtml(value: string): string {
+  return value
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+/**
+ * Generates a personalized weekly learning digest email from unified catalog items.
+ */
+export function renderLearningDigestEmail({
+  items,
+  edition,
+  track = 'both',
+  baseUrl = APP_URL
+}: {
+  items: LearningItem[];
+  edition: string;
+  track?: DigestTrack;
+  baseUrl?: string;
+}): { subject: string; html: string; text: string } {
+  const myLearningUrl = `${baseUrl}/my-learning`;
+  const trackLabel =
+    track === 'systems'
+      ? 'Engineering Systems'
+      : track === 'mindset'
+        ? 'Founder & Mindset'
+        : 'Engineering + Founder Learning';
+
+  const subject = `Breakpoint Weekly (${edition}): ${items.length} curated ${items.length === 1 ? 'pick' : 'picks'} for you`;
+
+  const textItems = items
+    .map((item, idx) => {
+      const kindLabel = item.kind === 'video' ? 'Video' : 'Article';
+      const sourceLabel = item.sources.map((s) => (s === 'breakpoint' ? 'Breakpoint' : 'Founders Kit')).join(' + ');
+      const doneLabel = item.kind === 'video' ? 'Mark Watched' : 'Mark Read';
+      const markBase = `${baseUrl}/learning/mark?item=${encodeURIComponent(item.id)}`;
+      const lines = [
+        `${idx + 1}. [${kindLabel} · ${sourceLabel}] ${item.title}`,
+        `   Original link: ${item.canonicalUrl}`,
+        item.appPath ? `   Breakpoint page: ${baseUrl}${item.appPath}` : null,
+        `   ${doneLabel}: ${markBase}&status=completed`,
+        `   Save for Later: ${markBase}&status=later`,
+        `   Skip: ${markBase}&status=skipped`,
+        item.summary ? `   ${item.summary}` : null
+      ].filter(Boolean);
+      return lines.join('\n');
+    })
+    .join('\n\n');
+
+  const text = `
+Breakpoint Weekly Learning Digest (${edition})
+Track: ${trackLabel}
+
+Here are ${items.length} unread, unskipped items selected for you:
+
+${textItems}
+
+-------------------------------------------------------------------
+Open your full personal queue & manage email preferences:
+${myLearningUrl}
+  `.trim();
+
+  const htmlItems = items
+    .map((item) => {
+      const kindLabel = item.kind === 'video' ? 'Video' : 'Article';
+      const sourceLabel = item.sources.map((s) => (s === 'breakpoint' ? 'Breakpoint' : 'Founders Kit')).join(' · ');
+      const doneLabel = item.kind === 'video' ? 'Mark Watched' : 'Mark Read';
+      const markBase = `${baseUrl}/learning/mark?item=${encodeURIComponent(item.id)}`;
+      const appUrl = item.appPath ? `${baseUrl}${item.appPath}` : null;
+      return `
+    <div style="padding: 16px; background-color: #161b22; border: 1px solid #30363d; border-radius: 8px; margin-bottom: 14px;">
+      <div style="font-size: 11px; font-family: ui-monospace, Menlo, monospace; color: #58a6ff; font-weight: 700; text-transform: uppercase; margin-bottom: 6px;">
+        ${escapeHtml(kindLabel)} · ${escapeHtml(sourceLabel)}
+      </div>
+      <div style="font-size: 16px; font-weight: 600; color: #f0f6fc; margin-bottom: 6px;">
+        <a href="${escapeHtml(item.canonicalUrl)}" style="color: #f0f6fc; text-decoration: none;">${escapeHtml(item.title)} ↗</a>
+      </div>
+      ${item.summary ? `<p style="font-size: 13px; color: #8b949e; line-height: 1.5; margin: 6px 0 12px 0;">${escapeHtml(item.summary)}</p>` : ''}
+      <div style="font-size: 12px; font-family: ui-monospace, Menlo, monospace; line-height: 1.8;">
+        <a href="${escapeHtml(item.canonicalUrl)}" style="color: #58a6ff; text-decoration: underline; margin-right: 12px;">Open original</a>
+        ${appUrl ? `<a href="${escapeHtml(appUrl)}" style="color: #8b949e; text-decoration: underline; margin-right: 12px;">View in Breakpoint</a>` : ''}
+        <a href="${escapeHtml(`${markBase}&status=completed`)}" style="color: #3fb950; text-decoration: underline; margin-right: 12px;">${doneLabel}</a>
+        <a href="${escapeHtml(`${markBase}&status=later`)}" style="color: #d29922; text-decoration: underline; margin-right: 12px;">Later</a>
+        <a href="${escapeHtml(`${markBase}&status=skipped`)}" style="color: #f85149; text-decoration: underline;">Skip</a>
+      </div>
+    </div>`;
+    })
+    .join('');
+
+  const html = `
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>${escapeHtml(subject)}</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+</head>
+<body style="margin: 0; padding: 0; background-color: #0d1117; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; color: #c9d1d9;">
+  <div style="max-width: 640px; margin: 0 auto; padding: 24px 16px;">
+    <div style="background-color: #0d1117; border: 1px solid #30363d; border-radius: 12px; padding: 28px 24px;">
+      <div style="font-family: ui-monospace, Menlo, monospace; font-size: 11px; color: #8b949e; margin-bottom: 8px;">${escapeHtml(edition)} · ${escapeHtml(trackLabel)}</div>
+      <h1 style="color: #f0f6fc; font-size: 22px; font-weight: 700; margin: 0 0 8px 0;">Your Weekly Learning Picks</h1>
+      <p style="font-size: 14px; color: #8b949e; line-height: 1.5; margin: 0 0 20px 0;">
+        Selected from Breakpoint and Founders Kit, excluding items you have already completed, saved for later, skipped, or received before.
+      </p>
+      ${htmlItems}
+      <div style="text-align: center; margin-top: 24px;">
+        <a href="${escapeHtml(myLearningUrl)}" style="display: inline-block; background-color: #21262d; border: 1px solid #30363d; color: #f0f6fc; text-decoration: none; font-size: 13px; font-family: ui-monospace, Menlo, monospace; padding: 10px 18px; border-radius: 6px;">Open My Learning Queue →</a>
+      </div>
+    </div>
+    <div style="text-align: center; font-size: 11px; font-family: ui-monospace, Menlo, monospace; color: #8b949e; margin-top: 20px; line-height: 1.6;">
+      Manage your digest track or pause emails anytime inside <a href="${escapeHtml(myLearningUrl)}" style="color: #58a6ff;">My Learning</a>.
+    </div>
+  </div>
+</body>
+</html>
+  `.trim();
+
+  return { subject, html, text };
 }

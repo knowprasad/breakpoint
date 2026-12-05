@@ -3,8 +3,7 @@ import { addSubscriber, unsubscribeSubscriber, isValidEmail } from '@/lib/subscr
 import { sendEmail, renderWelcomeEmail, renderDigestIssueEmail } from '@/lib/email';
 import { SAMPLE_DIGEST_ISSUES } from '@/data/digest';
 import { DigestTrack } from '@/types/digest';
-
-export const dynamic = 'force-static';
+import { getLearningStore } from '@/lib/learning/database';
 
 export async function POST(req: NextRequest) {
   try {
@@ -22,6 +21,12 @@ export async function POST(req: NextRequest) {
 
     // 1. Persist subscriber
     const { subscriber, isNew } = addSubscriber(email, validatedTrack, 'website_form');
+    try {
+      const store = await getLearningStore();
+      await store.upsertSubscriber(subscriber.email, validatedTrack, true);
+    } catch {
+      // Fallback to local subscriber store when D1 is not bound in local dev.
+    }
 
     // 2. Dispatch Welcome & Confirmation Email
     const origin = req.nextUrl.origin || 'https://breakpoint.engineering';
@@ -85,7 +90,13 @@ export async function GET(req: NextRequest) {
   const action = searchParams.get('action');
 
   if (action === 'unsubscribe' && email) {
-    const success = unsubscribeSubscriber(email);
+    unsubscribeSubscriber(email);
+    try {
+      const store = await getLearningStore();
+      await store.db.prepare('UPDATE learning_users SET subscribed=0 WHERE email=?').bind(email.trim().toLowerCase()).run();
+    } catch {
+      // Fallback when D1 is not bound.
+    }
     // Return clean confirmation HTML for unsubscribe link clicked from email
     const html = `
       <!DOCTYPE html>
